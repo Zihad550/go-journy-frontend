@@ -10,7 +10,12 @@ export function CTASection({ isRider }: CTASectionProps) {
   const isAuthenticated = !!userData?.data;
 
   // Animation hooks
-  const { ctaContainerAnimation } = useHomeAnimations();
+  const {
+    ctaContainerAnimation: {
+      ref: ctaContainerRef,
+      is_visible: isCtaContainerVisible,
+    },
+  } = useHomeAnimations();
 
   // Show CTA for unauthenticated users
   if (isRider) return null;
@@ -30,10 +35,10 @@ export function CTASection({ isRider }: CTASectionProps) {
         <HeaderSection />
 
         <div
-          ref={ctaContainerAnimation.ref as React.RefObject<HTMLDivElement>}
+          ref={ctaContainerRef as React.RefObject<HTMLDivElement>}
           className={cn(
             "grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8 md:gap-10 mb-8 sm:mb-10 md:mb-12 px-2 sm:px-0 transition-all duration-600",
-            ctaContainerAnimation.is_visible
+            isCtaContainerVisible
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-6",
           )}

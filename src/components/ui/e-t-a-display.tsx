@@ -95,16 +95,39 @@ const ETADisplay: React.FC<ETADisplayProps> = ({
   useEffect(() => {
     if (!autoUpdate || !currentLocation || !destination) return;
 
+    let cancelled = false;
+    const loadETA = async () => {
+      try {
+        const result = await calculateETA({
+          rideId,
+          currentLocation,
+        }).unwrap();
+
+        if (!cancelled && result.data) {
+          set_eta_data(result.data);
+          set_last_update(new Date());
+          set_is_stale(false);
+        }
+      } catch {
+        if (!cancelled) {
+          toast.error("Failed to calculate ETA");
+        }
+      }
+    };
+
     // Initial fetch
-    fetchETA();
+    void loadETA();
 
     // Set up interval for updates
     const interval = setInterval(() => {
-      fetchETA();
+      void loadETA();
     }, updateInterval * 1000);
 
-    return () => clearInterval(interval);
-  }, [autoUpdate, currentLocation, destination, updateInterval]);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [autoUpdate, currentLocation, destination, updateInterval, rideId, calculateETA]);
 
   // Check if ETA is stale
   useEffect(() => {

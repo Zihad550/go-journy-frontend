@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface UseStaggeredAnimationOptions {
   itemCount: number;
@@ -29,27 +29,22 @@ export function useStaggeredAnimation({
     currentIndex: 0,
   });
 
-  // Reset and start animation when parameters change
+  // Start staggered animation when enabled
   useEffect(() => {
     if (!enabled || itemCount === 0) {
-      // Show all items immediately if animations disabled
-      setState({
-        visibleItems: new Set(Array.from({ length: itemCount }, (_, i) => i)),
-        isAnimating: false,
-        currentIndex: itemCount,
-      });
       return;
     }
 
-    // Reset state
-    setState({
-      visibleItems: new Set(),
-      isAnimating: true,
-      currentIndex: 0,
-    });
-
-    // Stagger the appearance of items
     const timeouts: NodeJS.Timeout[] = [];
+
+    const resetTimeout = setTimeout(() => {
+      setState({
+        visibleItems: new Set(),
+        isAnimating: true,
+        currentIndex: 0,
+      });
+    }, 0);
+    timeouts.push(resetTimeout);
 
     for (let i = 0; i < itemCount; i++) {
       const timeout = setTimeout(() => {
@@ -70,13 +65,24 @@ export function useStaggeredAnimation({
     };
   }, [itemCount, staggerDelay, enabled]);
 
+  const effectiveState = useMemo<StaggeredAnimationState>(() => {
+    if (!enabled || itemCount === 0) {
+      return {
+        visibleItems: new Set(Array.from({ length: itemCount }, (_, i) => i)),
+        isAnimating: false,
+        currentIndex: itemCount,
+      };
+    }
+    return state;
+  }, [enabled, itemCount, state]);
+
   // Helper function to get animation styles for an item
   const getItemAnimationStyles = (index: number): React.CSSProperties => {
     if (!enabled) {
       return {};
     }
 
-    const isVisible = state.visibleItems.has(index);
+    const isVisible = effectiveState.visibleItems.has(index);
     const delay = index * staggerDelay;
 
     return {
@@ -92,16 +98,16 @@ export function useStaggeredAnimation({
       return '';
     }
 
-    const isVisible = state.visibleItems.has(index);
+    const isVisible = effectiveState.visibleItems.has(index);
     return isVisible ? 'animate-fade-in-stagger' : '';
   };
 
   return {
-    visibleItems: state.visibleItems,
-    isAnimating: state.isAnimating,
-    currentIndex: state.currentIndex,
+    visibleItems: effectiveState.visibleItems,
+    isAnimating: effectiveState.isAnimating,
+    currentIndex: effectiveState.currentIndex,
     getItemAnimationStyles,
     getItemAnimationClass,
-    isItemVisible: (index: number) => state.visibleItems.has(index),
+    isItemVisible: (index: number) => effectiveState.visibleItems.has(index),
   };
 }

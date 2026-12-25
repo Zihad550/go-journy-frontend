@@ -567,7 +567,7 @@ const TabsTrigger = React.memo<TabsTriggerProps>(function TabsTrigger({
       ) as HTMLButtonElement[];
       const currentIndex = tabs.indexOf(event.currentTarget);
 
-      let nextIndex = currentIndex;
+      let nextIndex: number;
 
       switch (event.key) {
         case "ArrowRight":

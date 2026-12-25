@@ -45,23 +45,18 @@ const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
     return () => observer.disconnect();
   }, [is_visible]);
 
+  const matched_digits = value.match(/\d+/)?.[0] ?? null;
+
   useEffect(() => {
-    if (!is_visible) return;
+    if (!is_visible || !matched_digits) return;
 
-    // Extract numeric value from string
-    const numeric_match = value.match(/\d+/);
-    if (!numeric_match) {
-      set_display_value(value);
-      return;
-    }
-
-    const target_number = parseInt(numeric_match[0]);
-    const prefix = value.substring(0, value.indexOf(numeric_match[0]));
-    const suffix = value.substring(
-      value.indexOf(numeric_match[0]) + numeric_match[0].length,
-    );
+    const target_number = parseInt(matched_digits);
+    const match_index = value.indexOf(matched_digits);
+    const prefix = value.substring(0, match_index);
+    const suffix = value.substring(match_index + matched_digits.length);
 
     let start_time: number;
+    let raf_id: number;
     const animate = (currentTime: number) => {
       if (!start_time) start_time = currentTime;
       const progress = Math.min((currentTime - start_time) / duration, 1);
@@ -73,14 +68,19 @@ const AnimatedCounter: React.FC<AnimatedCounterProps> = ({
       set_display_value(`${prefix}${current_number}${suffix}`);
 
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        raf_id = requestAnimationFrame(animate);
       }
     };
 
-    requestAnimationFrame(animate);
-  }, [is_visible, value, duration]);
+    raf_id = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(raf_id);
+  }, [is_visible, value, duration, matched_digits]);
 
-  return <span ref={element_ref}>{display_value}</span>;
+  return (
+    <span ref={element_ref}>
+      {!matched_digits ? (is_visible ? value : "0") : display_value}
+    </span>
+  );
 };
 
 interface HighlightCardProps {
@@ -92,23 +92,24 @@ const HighlightCard: React.FC<HighlightCardProps> = ({ highlight, index }) => {
   const { icon: Icon, title, description, metric, color } = highlight;
 
   // Animation hook for each card
-  const card_animation = useScrollAnimation<HTMLDivElement>({
-    animationType: "slideUp",
-    duration: 600,
-    threshold: 0.2,
-    staggerDelay: index * 150,
-  });
+  const { ref: cardRef, is_visible: isCardVisible } =
+    useScrollAnimation<HTMLDivElement>({
+      animationType: "slideUp",
+      duration: 600,
+      threshold: 0.2,
+      staggerDelay: index * 150,
+    });
 
   return (
     <Card
-      ref={card_animation.ref}
+      ref={cardRef}
       className={cn(
         "h-full group relative overflow-hidden transition-all duration-300 ease-out",
         "hover:scale-105 hover:shadow-2xl hover:-translate-y-2",
         "bg-card/50 backdrop-blur-sm border-border/50",
         "transform-gpu",
         animationClasses.hoverLift,
-        card_animation.is_visible
+        isCardVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-8",
       )}
@@ -247,17 +248,19 @@ export const ServiceHighlightsSection: React.FC<ServiceHighlightsProps> = ({
   // Animation refs are handled by useScrollAnimation
 
   // Animation hooks for section elements
-  const header_animation = useScrollAnimation<HTMLDivElement>({
-    animationType: "fade",
-    duration: 800,
-    threshold: 0.1,
-  });
+  const { ref: headerRef, is_visible: isHeaderVisible } =
+    useScrollAnimation<HTMLDivElement>({
+      animationType: "fade",
+      duration: 800,
+      threshold: 0.1,
+    });
 
-  const cta_animation = useScrollAnimation<HTMLDivElement>({
-    animationType: "slideUp",
-    duration: 600,
-    threshold: 0.3,
-  });
+  const { ref: ctaRef, is_visible: isCtaVisible } =
+    useScrollAnimation<HTMLDivElement>({
+      animationType: "slideUp",
+      duration: 600,
+      threshold: 0.3,
+    });
 
   return (
     <section
@@ -275,10 +278,10 @@ export const ServiceHighlightsSection: React.FC<ServiceHighlightsProps> = ({
       <div className="container relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section header - Enhanced Mobile */}
         <div
-          ref={header_animation.ref}
+          ref={headerRef}
           className={cn(
             "text-center mb-8 sm:mb-12 md:mb-16 px-4 sm:px-0 transition-all duration-800",
-            header_animation.is_visible
+            isHeaderVisible
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-6",
           )}
@@ -324,10 +327,10 @@ export const ServiceHighlightsSection: React.FC<ServiceHighlightsProps> = ({
 
         {/* Bottom CTA section - Enhanced Mobile */}
         <div
-          ref={cta_animation.ref}
+          ref={ctaRef}
           className={cn(
             "text-center mt-8 sm:mt-12 md:mt-16 px-4 sm:px-0 transition-all duration-600",
-            cta_animation.is_visible
+            isCtaVisible
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-4",
           )}

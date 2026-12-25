@@ -80,7 +80,45 @@ export function useTabPreloader({
   const intersectionObserverRef = useRef<IntersectionObserver | null>(null);
   const preloadTimeoutsRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
 
-  const tabStartTime = useRef<number>(Date.now());
+  const tabStartTime = useRef<number>(0);
+
+  useEffect(() => {
+    tabStartTime.current = Date.now();
+  }, []);
+
+  // Update preload priority for a specific tab
+  const updatePreloadPriority = useCallback(
+    (
+      tabId: string,
+      reason: PreloadPriority["reason"],
+      additionalPriority: number,
+    ) => {
+      set_preload_priorities((prev) => {
+        const newPriorities = [...prev];
+        const existingIndex = newPriorities.findIndex((p) => p.tabId === tabId);
+
+        if (existingIndex >= 0) {
+          newPriorities[existingIndex] = {
+            ...newPriorities[existingIndex],
+            priority: Math.min(
+              100,
+              newPriorities[existingIndex].priority + additionalPriority,
+            ),
+          };
+        } else {
+          newPriorities.push({
+            tabId,
+            priority: additionalPriority,
+            reason,
+            confidence: 0.5,
+          });
+        }
+
+        return newPriorities.sort((a, b) => b.priority - a.priority);
+      });
+    },
+    [],
+  );
 
   // Initialize intersection observer for background loading
   useEffect(() => {
@@ -107,7 +145,7 @@ export function useTabPreloader({
     return () => {
       intersectionObserverRef.current?.disconnect();
     };
-  }, [validTabs, finalConfig.intersectionThreshold]);
+  }, [validTabs, finalConfig.intersectionThreshold, updatePreloadPriority]);
 
   // Track user behavior patterns
   const trackTabVisit = useCallback(
@@ -258,40 +296,6 @@ export function useTabPreloader({
       (a, b) => b.priority - a.priority,
     );
   }, [validTabs, activeTab, behavior_patterns, finalConfig.preloadThreshold]);
-
-  // Update preload priority for a specific tab
-  const updatePreloadPriority = useCallback(
-    (
-      tabId: string,
-      reason: PreloadPriority["reason"],
-      additionalPriority: number,
-    ) => {
-      set_preload_priorities((prev) => {
-        const newPriorities = [...prev];
-        const existingIndex = newPriorities.findIndex((p) => p.tabId === tabId);
-
-        if (existingIndex >= 0) {
-          newPriorities[existingIndex] = {
-            ...newPriorities[existingIndex],
-            priority: Math.min(
-              100,
-              newPriorities[existingIndex].priority + additionalPriority,
-            ),
-          };
-        } else {
-          newPriorities.push({
-            tabId,
-            priority: additionalPriority,
-            reason,
-            confidence: 0.5,
-          });
-        }
-
-        return newPriorities.sort((a, b) => b.priority - a.priority);
-      });
-    },
-    [],
-  );
 
   // Cache management
   const evictOldCache = useCallback(() => {

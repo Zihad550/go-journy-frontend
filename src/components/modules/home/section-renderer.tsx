@@ -31,10 +31,13 @@ export const SectionRenderer: React.FC<SectionRendererProps> = ({
   sectionRef,
   props = {},
 }) => {
-  const { data, isLoading } = useUserInfoQuery(undefined);
+  const { data, isLoading, error } = useUserInfoQuery(undefined);
 
    const current_user = data?.data;
-   if (isLoading) return <PageSpinner message="Loading user..." />;
+   // For a guest the query fails, and each new section starts a refetch. isLoading
+   // is true during that refetch, so without the error check the sections would
+   // unmount and mount again without end.
+   if (isLoading && !error) return <PageSpinner message="Loading user..." />;
 
    const section = HOME_LAYOUT_CONFIG.sections.find((s) => s.id === sectionId);
    if (!section) return null;

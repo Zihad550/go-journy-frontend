@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
 import { Icon, LatLng } from 'leaflet';
 import { Button } from '@/components/ui/button';
@@ -84,6 +84,8 @@ export function LocationPicker({
   className,
 }: LocationPickerProps) {
   const [selected_position, set_selected_position] = useState<LatLng | null>(null);
+  const [synced_initial, set_synced_initial] =
+    useState<typeof initialPosition>(undefined);
   const [current_location, set_current_location] = useState<LatLng | null>(null);
   const [is_getting_location, set_is_getting_location] = useState(false);
   const mapRef = useRef<any>(null);
@@ -91,12 +93,13 @@ export function LocationPicker({
   // Default center (Dhaka, Bangladesh)
   const defaultCenter: [number, number] = [23.8103, 90.4125];
 
-  useEffect(() => {
+  // Initialize selected position from initialPosition
+  if (initialPosition !== synced_initial) {
+    set_synced_initial(initialPosition);
     if (initialPosition) {
-      const position = new LatLng(initialPosition.lat, initialPosition.lng);
-      set_selected_position(position);
+      set_selected_position(new LatLng(initialPosition.lat, initialPosition.lng));
     }
-  }, [initialPosition]);
+  }
 
   const getCurrentLocation = () => {
     if (navigator.geolocation) {

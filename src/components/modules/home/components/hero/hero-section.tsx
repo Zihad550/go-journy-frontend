@@ -15,8 +15,11 @@ import { StatsGrid } from "./stats-grid";
 import type { HeroSectionProps } from "../../types";
 
 export function HeroSection({ isAuthenticated = false }: HeroSectionProps) {
-  const { badgeAnimation, titleAnimation, subtitleAnimation } =
-    useHomeAnimations();
+  const {
+    badgeAnimation: { ref: badgeRef, is_visible: isBadgeVisible },
+    titleAnimation: { ref: titleRef, is_visible: isTitleVisible },
+    subtitleAnimation: { ref: subtitleRef, is_visible: isSubtitleVisible },
+  } = useHomeAnimations();
 
   return (
     <GradientBackground
@@ -31,9 +34,9 @@ export function HeroSection({ isAuthenticated = false }: HeroSectionProps) {
           <div>
             {/* Enhanced Badge with glass-morphism - Mobile Optimized */}
             <div
-              ref={badgeAnimation.ref as React.RefObject<HTMLDivElement>}
+              ref={badgeRef as React.RefObject<HTMLDivElement>}
               className={`${badgeStyles.responsive} transition-all duration-300 ${
-                badgeAnimation.is_visible
+                isBadgeVisible
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-4"
               }`}
@@ -52,9 +55,9 @@ export function HeroSection({ isAuthenticated = false }: HeroSectionProps) {
             {/* Enhanced main heading with gradient text effects - Mobile Optimized */}
             <h1
               id="hero-heading"
-              ref={titleAnimation.ref as React.RefObject<HTMLHeadingElement>}
+              ref={titleRef as React.RefObject<HTMLHeadingElement>}
               className={`${titleStyles.base} ${
-                titleAnimation.is_visible
+                isTitleVisible
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-8"
               }`}
@@ -65,9 +68,9 @@ export function HeroSection({ isAuthenticated = false }: HeroSectionProps) {
 
             {/* Enhanced subtitle with micro-animations - Mobile Optimized */}
             <div
-              ref={subtitleAnimation.ref as React.RefObject<HTMLDivElement>}
+              ref={subtitleRef as React.RefObject<HTMLDivElement>}
               className={`${subtitleStyles.container} ${
-                subtitleAnimation.is_visible
+                isSubtitleVisible
                   ? "opacity-100 translate-y-0"
                   : "opacity-0 translate-y-6"
               }`}

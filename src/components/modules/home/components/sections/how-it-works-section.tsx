@@ -17,13 +17,15 @@ interface HowItWorksProps {
 }
 
 export function HowItWorksSection({ className }: HowItWorksProps) {
-  const { data, isLoading } = useUserInfoQuery(undefined);
+  const { data, isLoading, error } = useUserInfoQuery(undefined);
   const [active_tab, set_active_tab] = useState("rider");
 
   // Custom hooks for animations and accessibility
   const { createTabChangeHandler } = useTabAccessibility();
-  const { headerAnimation: header_animation, tabsAnimation: tabs_animation } =
-    useSectionAnimations();
+  const {
+    headerAnimation: { ref: headerRef, is_visible: isHeaderVisible },
+    tabsAnimation: { ref: tabsRef, is_visible: isTabsVisible },
+  } = useSectionAnimations();
 
   // Create tab change handler with setActiveTab
   const handle_tab_change = createTabChangeHandler(set_active_tab);
@@ -44,7 +46,7 @@ export function HowItWorksSection({ className }: HowItWorksProps) {
   );
 
   const current_user = data?.data;
-  if (isLoading) return <PageSpinner message="Loading user..." />;
+  if (isLoading && !error) return <PageSpinner message="Loading user..." />;
 
   return (
     <section
@@ -65,10 +67,10 @@ export function HowItWorksSection({ className }: HowItWorksProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Header */}
         <div
-          ref={header_animation.ref}
+          ref={headerRef}
           className={cn(
             "text-center mb-8 sm:mb-12 md:mb-16 transition-all duration-800",
-            header_animation.is_visible
+            isHeaderVisible
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-6",
           )}
@@ -96,10 +98,10 @@ export function HowItWorksSection({ className }: HowItWorksProps) {
 
         {/* Tabbed Interface */}
         <div
-          ref={tabs_animation.ref}
+          ref={tabsRef}
           className={cn(
             "w-full transition-all duration-600",
-            tabs_animation.is_visible
+            isTabsVisible
               ? "opacity-100 translate-y-0"
               : "opacity-0 translate-y-4",
           )}

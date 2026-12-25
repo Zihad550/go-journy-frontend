@@ -7,12 +7,13 @@ import { toast } from "sonner";
 
 function PaymentCancel() {
   const [searchParams] = useSearchParams();
-  const [is_processing, set_is_processing] = useState(true);
-
   const transactionId = searchParams.get("transactionId");
   const amount = searchParams.get("amount");
+  const [is_processing, set_is_processing] = useState(Boolean(transactionId));
 
   useEffect(() => {
+    if (!transactionId) return;
+
     // Simulate processing the payment callback
     const processPaymentCallback = async () => {
       try {
@@ -25,11 +26,7 @@ function PaymentCancel() {
       }
     };
 
-    if (transactionId) {
-      processPaymentCallback();
-    } else {
-      set_is_processing(false);
-    }
+    void processPaymentCallback();
   }, [transactionId]);
 
   if (is_processing) {

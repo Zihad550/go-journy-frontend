@@ -8,15 +8,16 @@ import { toast } from "sonner";
 
 function PaymentSuccess() {
   const [searchParams] = useSearchParams();
-  const [is_processing, set_is_processing] = useState(true);
+  const transactionId = searchParams.get("transactionId");
+  const amount = searchParams.get("amount");
+  const [is_processing, set_is_processing] = useState(Boolean(transactionId));
   const [driver_accepted, set_driver_accepted] = useState(false);
   const [driver_info, set_driver_info] = useState<any>(null);
   const [acceptDriver] = useAcceptDriverMutation();
 
-  const transactionId = searchParams.get("transactionId");
-  const amount = searchParams.get("amount");
-
   useEffect(() => {
+    if (!transactionId) return;
+
     const processPaymentCallback = async () => {
       try {
         // Check for pending driver acceptance
@@ -58,11 +59,7 @@ function PaymentSuccess() {
       }
     };
 
-    if (transactionId) {
-      processPaymentCallback();
-    } else {
-      set_is_processing(false);
-    }
+    void processPaymentCallback();
   }, [transactionId, acceptDriver]);
 
   if (is_processing) {

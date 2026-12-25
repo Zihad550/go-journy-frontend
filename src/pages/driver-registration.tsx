@@ -59,6 +59,7 @@ export default function DriverRegistration() {
   const {
     data: driverProfile,
     isLoading: isLoadingProfile,
+    error: profileError,
     refetch,
   } = useGetDriverProfileQuery(undefined);
 
@@ -174,8 +175,8 @@ export default function DriverRegistration() {
     }
   };
 
-  // Show loading state
-  if (isLoadingProfile) {
+  // Show loading state. A refetch after a 404 must not replace the form.
+  if (isLoadingProfile && !profileError) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-chart-2/5 relative overflow-hidden">
         <div className="absolute inset-0 bg-grid-pattern opacity-5" />

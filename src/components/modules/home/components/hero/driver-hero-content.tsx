@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CardLoader } from "@/components/ui/card-loader";
 import { ButtonSpinner } from "@/components/ui/spinner";
+import config from "@/config";
 import { RideStatus } from "@/constants";
 import { useGetDriverProfileQuery } from "@/redux/features/driver/driver-api";
 import {
@@ -25,6 +26,7 @@ interface DriverHeroContentProps {
 export function DriverHeroContent({ onRideAccepted }: DriverHeroContentProps) {
   const [searchParams] = useSearchParams();
   const [active_ride, set_active_ride] = useState<IRide | null>(null);
+  const [synced_response, set_synced_response] = useState<unknown>(null);
   const [filters, setFilters] = useState<IRideFilters>({
     minPrice: searchParams.get("minPrice")
       ? Number.parseFloat(searchParams.get("minPrice")!)
@@ -46,27 +48,30 @@ export function DriverHeroContent({ onRideAccepted }: DriverHeroContentProps) {
     isLoading,
     error,
   } = useGetAvailableRidesQuery(debouncedFilters, {
-    pollingInterval: import.meta.env.VITE_APP_RIDE_REFETCH,
+    pollingInterval: config.rideRefetchInterval,
   });
   const { data: driverProfileResponse } = useGetDriverProfileQuery(undefined);
 
   const [showInterest, { isLoading: isShowingInterest }] =
     useShowInterestMutation();
 
-  useEffect(() => {
-    if (ridesResponse?.data) {
-      // Find the driver's active ride (accepted or in_transit)
-      const driverActiveRide = ridesResponse.data.find(
-        (ride) => ride.status === "accepted" || ride.status === "in_transit",
-      );
-      set_active_ride(driverActiveRide || null);
+  // Find the driver's active ride (accepted or in_transit)
+  const driverActiveRide = ridesResponse?.data?.find(
+    (ride) => ride.status === "accepted" || ride.status === "in_transit",
+  );
 
-      // Notify parent if there's an active ride
-      if (driverActiveRide && onRideAccepted) {
-        onRideAccepted(driverActiveRide);
-      }
+  // Each new server response replaces the local active ride
+  if (ridesResponse?.data && ridesResponse !== synced_response) {
+    set_synced_response(ridesResponse);
+    set_active_ride(driverActiveRide || null);
+  }
+
+  // Notify parent if there's an active ride
+  useEffect(() => {
+    if (driverActiveRide && onRideAccepted) {
+      onRideAccepted(driverActiveRide);
     }
-  }, [ridesResponse, onRideAccepted]);
+  }, [driverActiveRide, onRideAccepted]);
 
   const handleShowInterest = async (rideId: string) => {
     try {
@@ -82,7 +87,8 @@ export function DriverHeroContent({ onRideAccepted }: DriverHeroContentProps) {
     }
   };
 
-  if (isLoading) {
+  // Keep the filters mounted when polling refetches after an error
+  if (isLoading && !error) {
     return (
       <div className="mt-12 max-w-4xl mx-auto">
         <CardLoader message="Loading available rides..." />

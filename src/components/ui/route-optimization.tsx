@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import {
   useCalculateRouteMutation,
   useGetRouteQuery,
@@ -108,7 +114,8 @@ const RouteOptimization: React.FC<RouteOptimizationProps> = ({
   const [selected_profile, set_selected_profile] = useState<
     "driving" | "driving-traffic" | "walking" | "cycling"
   >("driving-traffic");
-  const [route_data, set_route_data] = useState<RouteData | null>(null);
+  const [calculated_route_data, set_calculated_route_data] =
+    useState<RouteData | null>(null);
   const [is_calculating, set_is_calculating] = useState(false);
 
   const [calculateRoute, { isLoading: is_calculatingRoute }] =
@@ -118,60 +125,7 @@ const RouteOptimization: React.FC<RouteOptimizationProps> = ({
       skip: !rideId,
     });
 
-  // Initialize map
-  const initializeMap = useCallback(async () => {
-    if (!showMap || !mapRef.current || mapInstanceRef.current) return;
-
-    try {
-      // Load Mapbox GL JS dynamically if not loaded
-      if (!window.mapboxgl) {
-        const script = document.createElement("script");
-        script.src = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js";
-        script.onload = () => initializeMapInstance();
-        document.head.appendChild(script);
-
-        const link = document.createElement("link");
-        link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
-        link.rel = "stylesheet";
-        document.head.appendChild(link);
-      } else {
-        initializeMapInstance();
-      }
-    } catch {
-      toast.error("Failed to initialize map:");
-    }
-  }, [showMap]);
-
-  const initializeMapInstance = useCallback(() => {
-    if (!window.mapboxgl || !mapRef.current) return;
-
-    // Set access token globally
-    (window as any).mapboxgl.accessToken = MAPBOX_CONFIG.accessToken;
-
-    const map = new window.mapboxgl.Map({
-      container: mapRef.current,
-      style: MAPBOX_CONFIG.style,
-      center: [
-        (pickupLocation.lng + destination.lng) / 2,
-        (pickupLocation.lat + destination.lat) / 2,
-      ],
-      zoom: 12,
-    });
-
-    map.on("load", () => {
-      mapInstanceRef.current = map;
-
-      // Add navigation controls
-      map.addControl(new window.mapboxgl.NavigationControl(), "top-right");
-
-      // Add markers for pickup and destination
-      addRouteMarkers(map);
-    });
-
-    map.on("error", () => {
-      toast.error("Map error:");
-    });
-  }, [pickupLocation, destination]);
+  const route_data = calculated_route_data ?? storedRouteData?.data ?? null;
 
   // Add markers to map
   const addRouteMarkers = useCallback(
@@ -220,6 +174,62 @@ const RouteOptimization: React.FC<RouteOptimizationProps> = ({
     },
     [pickupLocation, destination],
   );
+
+  const initializeMapInstance = useCallback(() => {
+    if (!window.mapboxgl || !mapRef.current) return;
+
+    // Set access token globally
+    (window as any).mapboxgl.accessToken = MAPBOX_CONFIG.accessToken;
+
+    const map = new window.mapboxgl.Map({
+      container: mapRef.current,
+      style: MAPBOX_CONFIG.style,
+      center: [
+        (pickupLocation.lng + destination.lng) / 2,
+        (pickupLocation.lat + destination.lat) / 2,
+      ],
+      zoom: 12,
+    });
+
+    map.on("load", () => {
+      mapInstanceRef.current = map;
+
+      // Add navigation controls
+      map.addControl(new window.mapboxgl.NavigationControl(), "top-right");
+
+      // Add markers for pickup and destination
+      addRouteMarkers(map);
+    });
+
+    map.on("error", () => {
+      toast.error("Map error:");
+    });
+  }, [pickupLocation, destination, addRouteMarkers]);
+
+  // Initialize map. This is an effect event, so new coordinates do not
+  // destroy and rebuild the map.
+  const initializeMap = useEffectEvent(async () => {
+    if (!showMap || !mapRef.current || mapInstanceRef.current) return;
+
+    try {
+      // Load Mapbox GL JS dynamically if not loaded
+      if (!window.mapboxgl) {
+        const script = document.createElement("script");
+        script.src = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js";
+        script.onload = () => initializeMapInstance();
+        document.head.appendChild(script);
+
+        const link = document.createElement("link");
+        link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
+        link.rel = "stylesheet";
+        document.head.appendChild(link);
+      } else {
+        initializeMapInstance();
+      }
+    } catch {
+      toast.error("Failed to initialize map:");
+    }
+  });
 
   // Display route on map
   const displayRouteOnMap = useCallback((route: RouteData) => {
@@ -292,7 +302,7 @@ const RouteOptimization: React.FC<RouteOptimizationProps> = ({
 
         if (result.data) {
           const route = result.data;
-          set_route_data(route);
+          set_calculated_route_data(route);
 
           if (showMap) {
             displayRouteOnMap(route);
@@ -357,24 +367,33 @@ const RouteOptimization: React.FC<RouteOptimizationProps> = ({
         mapInstanceRef.current = null;
       }
     };
-  }, [showMap, initializeMap]);
+  }, [showMap]);
+
+  // This is an effect event, so an inline onRouteCalculated callback or a new
+  // profile does not start another automatic request.
+  const autoCalculateRoute = useEffectEvent(() => handleCalculateRoute());
 
   // Auto-calculate route on mount
   useEffect(() => {
     if (autoCalculate && rideId && pickupLocation && destination) {
-      handleCalculateRoute();
+      let cancelled = false;
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          void autoCalculateRoute();
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
   }, [autoCalculate, rideId, pickupLocation, destination]);
 
-  // Load stored route if available
+  // Display stored route on map when available
   useEffect(() => {
-    if (storedRouteData?.data && !route_data) {
-      set_route_data(storedRouteData.data);
-      if (showMap) {
-        displayRouteOnMap(storedRouteData.data);
-      }
+    if (storedRouteData?.data && !calculated_route_data && showMap) {
+      displayRouteOnMap(storedRouteData.data);
     }
-  }, [storedRouteData, route_data, showMap, displayRouteOnMap]);
+  }, [storedRouteData, calculated_route_data, showMap, displayRouteOnMap]);
 
   return (
     <Card className={cn("w-full", className)}>

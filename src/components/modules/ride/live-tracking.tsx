@@ -1,4 +1,11 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useWebSocket } from "@/lib/websocket";
 import {
   useGetDriverLocationQuery,
@@ -150,8 +157,10 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<Map<string, mapboxgl.Marker>>(new Map());
+  const shownLocationRef = useRef<DriverMarker | null>(null);
 
-  const [driver_marker, set_driver_marker] = useState<DriverMarker | null>(null);
+  const [live_driver_marker, set_live_driver_marker] =
+    useState<DriverMarker | null>(null);
   const [is_map_loaded, set_is_map_loaded] = useState(false);
   const [playback_state, set_playback_state] = useState<PlaybackState>({
     isPlaying: false,
@@ -199,29 +208,40 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
     },
   );
 
-  // Initialize map
-  const initializeMap = useCallback(async () => {
-    if (!mapRef.current || mapInstanceRef.current) return;
-
-    try {
-      // Load Mapbox GL JS dynamically if not loaded
-      if (!window.mapboxgl) {
-        const script = document.createElement("script");
-        script.src = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js";
-        script.onload = () => initializeMapInstance();
-        document.head.appendChild(script);
-
-        const link = document.createElement("link");
-        link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
-        link.rel = "stylesheet";
-        document.head.appendChild(link);
-      } else {
-        initializeMapInstance();
-      }
-    } catch {
-      toast.error("Failed to initialize map");
+  const playback_driver_marker = useMemo<DriverMarker | null>(() => {
+    if (!playback_state.isHistoryMode || !locationHistoryData?.data?.locations) {
+      return null;
     }
-  }, []);
+    const currentLocation =
+      locationHistoryData.data.locations[playback_state.currentIndex];
+    if (!currentLocation) return null;
+    return {
+      id: currentDriverId || "unknown",
+      lat: currentLocation.lat,
+      lng: currentLocation.lng,
+      heading: currentLocation.heading,
+      speed: currentLocation.speed,
+      timestamp: currentLocation.timestamp || "",
+    };
+  }, [
+    playback_state.isHistoryMode,
+    playback_state.currentIndex,
+    locationHistoryData,
+    currentDriverId,
+  ]);
+
+  const initial_driver_marker = useMemo<DriverMarker | null>(() => {
+    if (!driverLocationData?.data) return null;
+    return {
+      id: driverLocationData.data.driverId,
+      lat: driverLocationData.data.location.lat,
+      lng: driverLocationData.data.location.lng,
+      timestamp: driverLocationData.data.lastUpdated,
+    };
+  }, [driverLocationData]);
+
+  const driver_marker =
+    playback_driver_marker ?? live_driver_marker ?? initial_driver_marker;
 
   const initializeMapInstance = useCallback(() => {
     if (!window.mapboxgl || !mapRef.current) return;
@@ -255,6 +275,31 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
       toast.error("Failed to initialize map");
     });
   }, [driver_marker]);
+
+  // Initialize map. This is an effect event, so a new driver position does not
+  // destroy and rebuild the map.
+  const initializeMap = useEffectEvent(async () => {
+    if (!mapRef.current || mapInstanceRef.current) return;
+
+    try {
+      // Load Mapbox GL JS dynamically if not loaded
+      if (!window.mapboxgl) {
+        const script = document.createElement("script");
+        script.src = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js";
+        script.onload = () => initializeMapInstance();
+        document.head.appendChild(script);
+
+        const link = document.createElement("link");
+        link.href = "https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css";
+        link.rel = "stylesheet";
+        document.head.appendChild(link);
+      } else {
+        initializeMapInstance();
+      }
+    } catch {
+      toast.error("Failed to initialize map");
+    }
+  });
 
   // Update driver marker on map
   const updateDriverMarker = useCallback(
@@ -293,10 +338,12 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
       markersRef.current.set("driver", marker);
 
       // Update map center if driver is moving
+      const previousLocation = shownLocationRef.current;
+      shownLocationRef.current = location;
       if (
-        driver_marker &&
-        (Math.abs(driver_marker.lat - location.lat) > 0.001 ||
-          Math.abs(driver_marker.lng - location.lng) > 0.001)
+        previousLocation &&
+        (Math.abs(previousLocation.lat - location.lat) > 0.001 ||
+          Math.abs(previousLocation.lng - location.lng) > 0.001)
       ) {
         map.easeTo({
           center: [location.lng, location.lat],
@@ -304,7 +351,7 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
         });
       }
     },
-    [driver_marker, is_map_loaded],
+    [is_map_loaded],
   );
 
   // WebSocket event handlers
@@ -322,8 +369,7 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
           timestamp: data.location.timestamp,
         };
 
-        set_driver_marker(newLocation);
-        updateDriverMarker(newLocation);
+        set_live_driver_marker(newLocation);
       }
     });
 
@@ -357,7 +403,6 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
     onRideStatusUpdate,
     onETAUpdate,
     onError,
-    updateDriverMarker,
   ]);
 
   // Connect to WebSocket and join rooms
@@ -403,21 +448,14 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
         mapInstanceRef.current = null;
       }
     };
-  }, [initializeMap]);
+  }, []);
 
-  // Update driver marker when location data changes
+  // Sync driver marker on map when marker data changes
   useEffect(() => {
-    if (driverLocationData?.data && !driver_marker) {
-      const location: DriverMarker = {
-        id: driverLocationData.data.driverId,
-        lat: driverLocationData.data.location.lat,
-        lng: driverLocationData.data.location.lng,
-        timestamp: driverLocationData.data.lastUpdated,
-      };
-      set_driver_marker(location);
-      updateDriverMarker(location);
+    if (driver_marker) {
+      updateDriverMarker(driver_marker);
     }
-  }, [driverLocationData, driver_marker, updateDriverMarker]);
+  }, [driver_marker, updateDriverMarker]);
 
   // Playback animation logic
   useEffect(() => {
@@ -454,36 +492,6 @@ const LiveTracking: React.FC<LiveTrackingProps> = ({
     playback_state.isHistoryMode,
     playback_state.speed,
     locationHistoryData,
-  ]);
-
-  // Update map marker during playback
-  useEffect(() => {
-    if (!playback_state.isHistoryMode || !locationHistoryData?.data?.locations) {
-      return;
-    }
-
-    const locations = locationHistoryData.data.locations;
-    const currentLocation = locations[playback_state.currentIndex];
-
-    if (currentLocation) {
-      const location: DriverMarker = {
-        id: currentDriverId || "unknown",
-        lat: currentLocation.lat,
-        lng: currentLocation.lng,
-        heading: currentLocation.heading,
-        speed: currentLocation.speed,
-        timestamp: currentLocation.timestamp || new Date().toISOString(),
-      };
-
-      set_driver_marker(location);
-      updateDriverMarker(location);
-    }
-  }, [
-    playback_state.currentIndex,
-    playback_state.isHistoryMode,
-    locationHistoryData,
-    driverId,
-    updateDriverMarker,
   ]);
 
   // Playback controls for location history

@@ -130,6 +130,58 @@ const TestimonialCard: React.FC<TestimonialCardProps> = ({ testimonial }) => {
   );
 };
 
+const LoadingSkeleton: React.FC = () => (
+  <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+    {Array.from({ length: 6 }).map((_, index) => (
+      <Card
+        key={index}
+        className="h-full bg-card/50 backdrop-blur-sm border-border/50"
+      >
+        <CardContent className="p-6">
+          <div className="space-y-4">
+            <Skeleton className="h-6 w-6 rounded" />
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <Skeleton
+                  key={star}
+                  className="h-3 w-3 sm:h-4 sm:w-4 rounded"
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-24" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    ))}
+  </div>
+);
+
+const ErrorState: React.FC<{ onRetry: () => void }> = ({ onRetry }) => (
+  <div className="text-center py-8">
+    <div className="text-muted-foreground mb-4">
+      Unable to load testimonials at this time.
+    </div>
+    <Button
+      variant="outline"
+      onClick={onRetry}
+      className="bg-background/80 backdrop-blur-sm"
+    >
+      Try Again
+    </Button>
+  </div>
+);
+
 export const TestimonialsSection: React.FC<TestimonialsProps> = ({
   className,
 }) => {
@@ -149,60 +201,6 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
     // Fallback to static data if API fails or no data
     return testimonialsData;
   }, [reviewsResponse]);
-
-  // Loading skeleton component
-  const LoadingSkeleton = () => (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {Array.from({ length: 6 }).map((_, index) => (
-        <Card
-          key={index}
-          className="h-full bg-card/50 backdrop-blur-sm border-border/50"
-        >
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              <Skeleton className="h-6 w-6 rounded" />
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-3/4" />
-                <Skeleton className="h-4 w-1/2" />
-              </div>
-              <div className="flex gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <Skeleton
-                    key={star}
-                    className="h-3 w-3 sm:h-4 sm:w-4 rounded"
-                  />
-                ))}
-              </div>
-              <div className="flex items-center gap-3">
-                <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-3 w-16" />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-
-  // Error state component
-  const ErrorState = () => (
-    <div className="text-center py-8">
-      <div className="text-muted-foreground mb-4">
-        Unable to load testimonials at this time.
-      </div>
-      <Button
-        variant="outline"
-        onClick={() => refetch()}
-        className="bg-background/80 backdrop-blur-sm"
-      >
-        Try Again
-      </Button>
-    </div>
-  );
 
   return (
     <section
@@ -243,7 +241,7 @@ export const TestimonialsSection: React.FC<TestimonialsProps> = ({
           {isLoading ? (
             <LoadingSkeleton />
           ) : error ? (
-            <ErrorState />
+            <ErrorState onRetry={() => refetch()} />
           ) : (
             testimonials.map((testimonial, index) => (
               <div

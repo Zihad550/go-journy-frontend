@@ -4,10 +4,11 @@ import { ReviewModal } from "@/components/modules/ride/review-modal";
 import { RideDetails } from "@/components/modules/ride/ride-details";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GradientBackground } from "@/components/ui/gradient-background";
+import config from "@/config";
 import { useGetRidesQuery } from "@/redux/features/ride/ride-api";
 import type { IRide, IDriver } from "@/types";
 import { Car, MapPin, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 interface RiderHeroContentProps {
   onRideRequested?: (ride: IRide) => void;
@@ -27,6 +28,7 @@ export function RiderHeroContent({
   defaultFormValues,
 }: RiderHeroContentProps) {
   const [current_ride, set_current_ride] = useState<IRide | null>(null);
+  const [synced_response, set_synced_response] = useState<unknown>(null);
   const [review_data, set_review_data] = useState<{
     ride: IRide;
     driver: IDriver;
@@ -36,18 +38,18 @@ export function RiderHeroContent({
     isLoading,
     error,
   } = useGetRidesQuery(undefined, {
-    pollingInterval: import.meta.env.VITE_APP_RIDE_REFETCH,
+    pollingInterval: config.rideRefetchInterval,
   });
 
-  useEffect(() => {
-    if (ridesResponse?.data) {
-      // Find the current user's active ride (not completed or cancelled)
-      const activeRide = ridesResponse.data.find(
-        (ride) => ride.status !== "completed" && ride.status !== "cancelled",
-      );
-      set_current_ride(activeRide || null);
-    }
-  }, [ridesResponse]);
+  // Each new server response replaces the local current ride
+  if (ridesResponse?.data && ridesResponse !== synced_response) {
+    // Find the current user's active ride (not completed or cancelled)
+    const activeRide = ridesResponse.data.find(
+      (ride) => ride.status !== "completed" && ride.status !== "cancelled",
+    );
+    set_synced_response(ridesResponse);
+    set_current_ride(activeRide || null);
+  }
 
   const handleRideRequested = (ride: IRide) => {
     set_current_ride(ride);
@@ -67,7 +69,8 @@ export function RiderHeroContent({
     set_review_data(null);
   };
 
-  if (isLoading) {
+  // Keep the form mounted when polling refetches after an error
+  if (isLoading && !error) {
     return (
       <div className="mt-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <GradientBackground className="rounded-2xl">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 interface UseTabsURLOptions {
@@ -41,7 +41,7 @@ export function useTabsURL({
     return defaultTab;
   }, [location.search, paramName, validTabs, defaultTab]);
 
-  const [active_tab, set_active_tab_state] = useState<string>(getTabFromURL);
+  const active_tab = getTabFromURL();
 
   const isValidTab = useCallback(
     (tab: string): boolean => {
@@ -56,8 +56,6 @@ export function useTabsURL({
         console.warn(`Invalid tab "${tab}". Valid tabs are:`, validTabs);
         return;
       }
-
-      set_active_tab_state(tab);
 
       const searchParams = new URLSearchParams(location.search);
 
@@ -83,13 +81,6 @@ export function useTabsURL({
       navigate,
     ]
   );
-
-  useEffect(() => {
-    const tabFromUrl = getTabFromURL();
-    if (tabFromUrl !== active_tab) {
-      set_active_tab_state(tabFromUrl);
-    }
-  }, [getTabFromURL, active_tab]);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);

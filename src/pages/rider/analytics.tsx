@@ -25,7 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 type PeriodType = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -39,55 +39,46 @@ export default function Analytics() {
     refetch,
   } = useGetRiderAnalyticsQuery({ period });
 
-  const analytics = useMemo(
-    () => analyticsResponse?.data,
-    [analyticsResponse?.data],
-  );
+  const analytics = analyticsResponse?.data;
 
   // Prepare chart data
-  const spendingChartData = useMemo(() => {
-    if (!analytics?.spendingTrends) return [];
-
-    return analytics.spendingTrends.map((trend) => ({
-      label: `${trend._id.year}-${String(trend._id.month).padStart(2, "0")}`,
-      value: trend.totalSpent,
-      color: `hsl(var(--chart-1))`,
-    }));
-  }, [analytics?.spendingTrends]);
-
-  const rideStatusData = useMemo(() => {
-    if (!analytics?.overview) return [];
-
-    return [
-      {
-        label: "Completed",
-        value: analytics.overview.completedRides,
+  const spendingChartData = analytics?.spendingTrends
+    ? analytics.spendingTrends.map((trend) => ({
+        label: `${trend._id.year}-${String(trend._id.month).padStart(2, "0")}`,
+        value: trend.totalSpent,
         color: `hsl(var(--chart-1))`,
-      },
-      {
-        label: "Cancelled",
-        value: analytics.overview.cancelledRides,
-        color: `hsl(var(--destructive))`,
-      },
-      {
-        label: "Total",
-        value: analytics.overview.totalRides,
-        color: `hsl(var(--chart-2))`,
-      },
-    ];
-  }, [analytics?.overview]);
+      }))
+    : [];
 
-  const ratingDistributionData = useMemo(() => {
-    if (!analytics?.driverRatings?.ratingDistribution) return [];
+  const rideStatusData = analytics?.overview
+    ? [
+        {
+          label: "Completed",
+          value: analytics.overview.completedRides,
+          color: `hsl(var(--chart-1))`,
+        },
+        {
+          label: "Cancelled",
+          value: analytics.overview.cancelledRides,
+          color: `hsl(var(--destructive))`,
+        },
+        {
+          label: "Total",
+          value: analytics.overview.totalRides,
+          color: `hsl(var(--chart-2))`,
+        },
+      ]
+    : [];
 
-    return Object.entries(analytics.driverRatings.ratingDistribution).map(
-      ([rating, count]) => ({
-        label: `${rating} Star${rating !== "1" ? "s" : ""}`,
-        value: count as number,
-        color: `hsl(var(--chart-${rating}))`,
-      }),
-    );
-  }, [analytics?.driverRatings?.ratingDistribution]);
+  const ratingDistributionData = analytics?.driverRatings?.ratingDistribution
+    ? Object.entries(analytics.driverRatings.ratingDistribution).map(
+        ([rating, count]) => ({
+          label: `${rating} Star${rating !== "1" ? "s" : ""}`,
+          value: count as number,
+          color: `hsl(var(--chart-${rating}))`,
+        }),
+      )
+    : [];
 
   if (error) {
     return (

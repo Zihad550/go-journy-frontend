@@ -252,15 +252,8 @@ export function MapboxMap({
     set_popup_info({ location, type });
   }, []);
 
-  // Calculate route when pickup and destination are available
-  useEffect(() => {
-    if (pickupLocation && destination && onRouteCalculated && !route) {
-      calculateRoute();
-    }
-  }, [pickupLocation, destination, onRouteCalculated, route]);
-
   // Calculate route using Mapbox Directions API
-  const calculateRoute = async () => {
+  const calculateRoute = useCallback(async () => {
     if (!pickupLocation || !destination) return;
 
     set_is_loading(true);
@@ -272,14 +265,14 @@ export function MapboxMap({
       if (!response.ok) throw new Error("Failed to calculate route");
 
       const data = await response.json();
-      const route = data.routes[0];
+      const calculatedRoute = data.routes[0];
 
-      if (route && onRouteCalculated) {
+      if (calculatedRoute && onRouteCalculated) {
         const routeData: RouteData = {
-          geometry: route.geometry,
-          duration: route.duration,
-          distance: route.distance,
-          instructions: route.legs[0]?.steps?.map((step: any) => ({
+          geometry: calculatedRoute.geometry,
+          duration: calculatedRoute.duration,
+          distance: calculatedRoute.distance,
+          instructions: calculatedRoute.legs[0]?.steps?.map((step: any) => ({
             text: step.maneuver.instruction,
             distance: step.distance,
             duration: step.duration,
@@ -294,7 +287,22 @@ export function MapboxMap({
     } finally {
       set_is_loading(false);
     }
-  };
+  }, [pickupLocation, destination, onRouteCalculated]);
+
+  // Calculate route when pickup and destination are available
+  useEffect(() => {
+    if (pickupLocation && destination && onRouteCalculated && !route) {
+      let cancelled = false;
+      void Promise.resolve().then(() => {
+        if (!cancelled) {
+          void calculateRoute();
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [pickupLocation, destination, onRouteCalculated, route, calculateRoute]);
 
   // Fit bounds when locations change
   useEffect(() => {

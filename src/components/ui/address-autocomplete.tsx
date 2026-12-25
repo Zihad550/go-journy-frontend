@@ -9,7 +9,7 @@ import {
 } from "@/redux/features/location/location-api";
 import { Loader2, MapPin, Navigation, X } from "lucide-react";
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 // Type definitions
@@ -40,13 +40,13 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
   currentLocation,
 }) => {
   const [input_value, set_input_value] = useState(value);
+  const [synced_value, set_synced_value] = useState(value);
   const [is_open, set_is_open] = useState(false);
   const [selected_index, set_selected_index] = useState(-1);
   const [is_getting_location, set_is_getting_location] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
-  const [suggestions, set_suggestions] = useState<Suggestion[]>([]);
 
   // Geocoding query
   const {
@@ -73,20 +73,16 @@ const AddressAutocomplete: React.FC<AddressAutocompleteProps> = ({
     },
   );
 
-  // Update suggestions when geocode data changes
-  useEffect(() => {
-    const results = geocodeData?.data?.results;
-    if (results) {
-      set_suggestions(results as Suggestion[]);
-    } else {
-      set_suggestions([]);
-    }
-  }, [geocodeData?.data?.results]);
+  const suggestions = useMemo<Suggestion[]>(
+    () => (geocodeData?.data?.results as Suggestion[] | undefined) ?? [],
+    [geocodeData],
+  );
 
   // Update input value when prop changes
-  useEffect(() => {
+  if (value !== synced_value) {
+    set_synced_value(value);
     set_input_value(value);
-  }, [value]);
+  }
 
   // Handle input change
   const handleInputChange = useCallback(

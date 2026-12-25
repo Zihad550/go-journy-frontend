@@ -1,5 +1,7 @@
 const config = {
   baseUrl: import.meta.env.VITE_API_BASE_URL,
+  // Env values are strings, and RTK Query polls only when it gets a number.
+  rideRefetchInterval: Number(import.meta.env.VITE_APP_RIDE_REFETCH) || 0,
 };
 
 export default config;

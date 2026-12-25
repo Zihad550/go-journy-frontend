@@ -9,13 +9,16 @@ import type { StatisticsData } from "../../types";
 const stats = STATISTICS as StatisticsData;
 
 export function HeaderSection() {
-  const { headerAnimation, ctaStatsAnimation } = useHomeAnimations();
+  const {
+    headerAnimation: { ref: headerRef, is_visible: isHeaderVisible },
+    ctaStatsAnimation: { ref: ctaStatsRef, is_visible: isCtaStatsVisible },
+  } = useHomeAnimations();
   return (
     <div
-      ref={headerAnimation.ref as React.RefObject<HTMLDivElement>}
+      ref={headerRef as React.RefObject<HTMLDivElement>}
       className={cn(
         "text-center mb-8 sm:mb-12 md:mb-16 px-2 sm:px-0 transition-all duration-800",
-        headerAnimation.is_visible
+        isHeaderVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-6",
       )}
@@ -46,10 +49,10 @@ export function HeaderSection() {
 
       {/* Social Proof Statistics - Mobile Optimized */}
       <div
-        ref={ctaStatsAnimation.ref as React.RefObject<HTMLDivElement>}
+        ref={ctaStatsRef as React.RefObject<HTMLDivElement>}
         className={cn(
           "grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8 transition-all duration-700",
-          ctaStatsAnimation.is_visible
+          isCtaStatsVisible
             ? "opacity-100 translate-y-0"
             : "opacity-0 translate-y-8",
         )}

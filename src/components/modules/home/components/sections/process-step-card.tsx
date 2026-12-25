@@ -24,12 +24,13 @@ function ProcessStepCardComponent({
   const Icon = step.icon;
 
   // Animation for each step card
-  const step_animation = useScrollAnimation<HTMLDivElement>({
-    animationType: "slideUp",
-    duration: ANIMATION_CONFIG.stepCard.duration,
-    threshold: ANIMATION_CONFIG.stepCard.threshold,
-    staggerDelay: index * ANIMATION_CONFIG.stepCard.staggerDelay,
-  });
+  const { ref: stepRef, is_visible: isStepVisible } =
+    useScrollAnimation<HTMLDivElement>({
+      animationType: "slideUp",
+      duration: ANIMATION_CONFIG.stepCard.duration,
+      threshold: ANIMATION_CONFIG.stepCard.threshold,
+      staggerDelay: index * ANIMATION_CONFIG.stepCard.staggerDelay,
+    });
 
   const card_hover = useHoverAnimation<HTMLDivElement>({
     scale: ANIMATION_CONFIG.hover.scale,
@@ -38,10 +39,10 @@ function ProcessStepCardComponent({
 
   return (
     <div
-      ref={step_animation.ref}
+      ref={stepRef}
       className={cn(
         "relative flex flex-col items-center transition-all duration-600",
-        step_animation.is_visible
+        isStepVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-8",
       )}

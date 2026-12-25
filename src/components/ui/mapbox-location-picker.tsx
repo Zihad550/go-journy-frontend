@@ -107,6 +107,8 @@ export function MapboxLocationPicker({
   const [selected_location, set_selected_location] = useState<Location | null>(
     null,
   );
+  const [synced_initial, set_synced_initial] =
+    useState<typeof initialLocation>(undefined);
   const [current_location, set_current_location] = useState<Location | null>(null);
   const [is_getting_location, set_is_getting_location] = useState(false);
   const [popup_info, set_popup_info] = useState<{
@@ -115,14 +117,15 @@ export function MapboxLocationPicker({
   } | null>(null);
 
   // Initialize selected location from initialLocation
-  useEffect(() => {
+  if (initialLocation !== synced_initial) {
+    set_synced_initial(initialLocation);
     if (
       initialLocation &&
       validateCoordinates(initialLocation.lat, initialLocation.lng)
     ) {
       set_selected_location(initialLocation);
     }
-  }, [initialLocation]);
+  }
 
   // Get current device location
   const getCurrentLocation = useCallback(() => {
