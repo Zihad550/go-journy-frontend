@@ -526,6 +526,9 @@ interface TabsTriggerProps {
   children: React.ReactNode;
   className?: string;
   disabled?: boolean;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }
 
 const TabsTrigger = React.memo<TabsTriggerProps>(function TabsTrigger({
@@ -533,6 +536,9 @@ const TabsTrigger = React.memo<TabsTriggerProps>(function TabsTrigger({
   children,
   className,
   disabled,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledby,
+  "aria-describedby": ariaDescribedby,
 }) {
   const { value: selectedValue, onValueChange } = useTabs();
   const isSelected = selectedValue === value;
@@ -622,6 +628,9 @@ const TabsTrigger = React.memo<TabsTriggerProps>(function TabsTrigger({
       role="tab"
       id={`tab-${value}`}
       aria-selected={isSelected}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledby}
+      aria-describedby={ariaDescribedby}
       aria-controls={`tabpanel-${value}`}
       disabled={disabled}
       tabIndex={isSelected ? 0 : -1}
